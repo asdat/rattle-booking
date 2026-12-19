@@ -1,0 +1,53 @@
+// A chronological two-entry calendar for one resource.
+// Slots are [start, end). An empty slot has three zeros.
+// A cancellation names the original reservation ID, never a slot index.
+#[total]
+pub fn step(
+    a: u64, b: u64, first: u64, c: u64, d: u64, second: u64, last: u64,
+    id: u64, kind: u64, start: u64, end: u64, reference: u64,
+) -> (u64, u64, u64, u64, u64, u64, u64, u64)
+    ensures { result.7 ≡ 1 → 0 < result.5 → result.1 ≤ result.3 }
+    ensures valid_first { result.7 ≡ 1 → 0 < result.2 → result.0 < result.1 }
+    ensures valid_second { result.7 ≡ 1 → 0 < result.5 → result.3 < result.4 }
+    ensures monotone { last ≤ result.6 }
+    ensures status { result.7 ≤ 1 }
+    ensures replay { id ≤ last → result.7 ≡ 0 }
+    ensures commit { result.7 ≡ 1 → result.6 ≡ id }
+    ensures atomic { result.7 ≡ 0 → (result.0 ≡ a) × (result.1 ≡ b) × (result.2 ≡ first) × (result.3 ≡ c) × (result.4 ≡ d) × (result.5 ≡ second) × (result.6 ≡ last) }
+{
+    let reject = (a, b, first, c, d, second, last, 0);
+    if id <= last || first > last || second > last {
+        return reject;
+    }
+    if first == 0 {
+        if a != 0 || b != 0 || second != 0 {
+            return reject;
+        }
+    } else if a >= b {
+        return reject;
+    }
+    if second == 0 {
+        if c != 0 || d != 0 {
+            return reject;
+        }
+    } else if c >= d || b > c || first == second {
+        return reject;
+    }
+    if kind == 1 && reference == 0 && start < end && second == 0 {
+        if first == 0 || end <= a {
+            return (start, end, id, a, b, first, id, 1);
+        }
+        if b <= start {
+            return (a, b, first, start, end, id, id, 1);
+        }
+    }
+    if kind == 2 && reference != 0 && start == 0 && end == 0 {
+        if reference == first {
+            return (c, d, second, 0, 0, 0, id, 1);
+        }
+        if reference == second {
+            return (a, b, first, 0, 0, 0, id, 1);
+        }
+    }
+    reject
+}
